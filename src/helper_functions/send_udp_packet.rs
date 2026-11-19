@@ -1,4 +1,4 @@
-use pnet::packet::{ipv4::MutableIpv4Packet, udp::{self, MutableUdpPacket}};
+use pnet::packet::{Packet, ipv4::MutableIpv4Packet, udp::{self, MutableUdpPacket}};
 use std::net::Ipv4Addr;
 use pnet::packet::{
     ip::{IpNextHeaderProtocols}, ipv4::{self}
@@ -44,8 +44,12 @@ pub fn send_fake_udp(
             ip_packet.set_total_length(ip_len as u16);
             ip_packet.set_checksum(ipv4::checksum(&ip_packet.to_immutable()));
 
+            println!("[DEBUG UDP] Trying to send {} bytes, TTL=12", ip_packet.packet().len());
+
             #[cfg(target_os = "linux")]
-            tx.send_to(ip_packet, dst.into())?;
+            tx.send_to(ip_packet.to_immutable(), std::net::IpAddr::V4(dst))?;
+            
+            println!("[DEBUG UDP] Sent OK!");
         }
     }
 

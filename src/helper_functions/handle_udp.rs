@@ -25,6 +25,7 @@ pub async fn handle_udp (
     dst_ip: Ipv4Addr,
     tx: &mut TransportSender,
 ) -> Result<Verdict, Box<dyn std::error::Error + Send + Sync>>{
+    println!("[INFO] log from handle_udp!");
     // Get payload for future work
     let payload = udp_packet.payload();
     let dst_port = udp_packet.get_destination();
@@ -33,24 +34,30 @@ pub async fn handle_udp (
     let is_stun = payload.len() >= 20 && payload.get(4..8) == Some(&[0x21, 0x12, 0xa4, 0x42]);
 
     if dst_port >= 1024  && (is_discord_discovery || is_stun) {
+        println!("[INFO] We inside check...");
         let mut payload = Vec::new();
         payload.extend_from_slice(&[0x00, 0x01, 0x00, 0x46]);
 
-        let mut random_bytes = [0u8; 210];     // 70 * 3 = 210
+        let mut random_bytes = [0u8; 70];
         rand::thread_rng().fill(&mut random_bytes[..]);
 
         payload.extend_from_slice(&random_bytes);
         for _ in 0..3 {
-            let _ = send_fake_udp(
+            if let Err(err) = send_fake_udp(
                 &payload, 
                 src_ip, 
                 udp_packet.get_source(), 
                 dst_ip, 
                 udp_packet.get_destination(), 
                 tx
-            );
+            ) {
+                println!("[INFO] {err}");
+            } else {
+                println!("[INFO] Packet was send! well I believe...")
+            };
+
         }
-        
+
         tokio::time::sleep(std::time::Duration::from_millis(50)).await; 
         
         return Ok(Verdict::Accept);
