@@ -11,6 +11,7 @@ use aes::cipher::generic_array::GenericArray;
 use std::net::Ipv4Addr;
 use pnet_transport::TransportSender;
 
+use crate::helper_functions::send_udp_packet;
 use crate::helper_functions::{send_udp_packet::send_fake_udp, create_payload::{make_payload}};
 
 const INITIAL_SALT: [u8; 20] = [
@@ -47,21 +48,32 @@ pub async fn handle_udp (
             udp_packet.get_source(), 
             dst_ip, 
             udp_packet.get_destination(), 
-            tx
+            tx,
+            0,
+            12
         ) {
             println!("[INFO] {err}");
         } else {
             println!("[INFO] Packet was send! well I believe...")
         };
 
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await; 
-
         let random_num = rand::thread_rng().gen_range(50..300);
         let mut random_bytes = vec![0u8; random_num];
         rand::thread_rng().fill(&mut random_bytes[..]);
 
         let mut new_discord_payload = payload.to_vec();
-        new_discord_payload.extend_from_slice(&random_bytes);        
+        new_discord_payload.extend_from_slice(&random_bytes);      
+
+        send_udp_packet::send_fake_udp(
+            &new_discord_payload, 
+            src_ip, 
+            udp_packet.get_source(), 
+            dst_ip, 
+            dst_port, 
+            tx, 
+            82,
+            64
+        )?;
         
         return Ok(Verdict::Drop);
     }
@@ -105,7 +117,9 @@ pub async fn handle_udp (
                 udp_packet.get_source(), 
                 dst_ip, 
                 udp_packet.get_destination(), 
-                tx
+                tx,
+                0,
+                12
             ) {
                 // Maybe later I will create somethink for logs
             };

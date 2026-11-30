@@ -1,4 +1,4 @@
-use pnet::packet::{Packet, ipv4::MutableIpv4Packet, udp::{self, MutableUdpPacket}};
+use pnet::packet::{ipv4::MutableIpv4Packet, udp::{self, MutableUdpPacket}};
 use std::net::Ipv4Addr;
 use pnet::packet::{
     ip::{IpNextHeaderProtocols}, ipv4::{self}
@@ -16,8 +16,16 @@ pub fn send_fake_udp(
     dst_port: u16,
     #[cfg(target_os = "linux")]
     tx:  &mut TransportSender,
+    length_of_package: usize,
+    ttl: u8
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>>{
-    let udp_len = 8 + payload.len();
+    let udp_len: usize;
+    if length_of_package == 0 {
+        udp_len = 8 + payload.len();
+    } else {
+        udp_len = length_of_package;
+    }
+       
     let mut udp_buffer = vec![0u8; udp_len];
 
     if let Some(mut udp_packet) = MutableUdpPacket::new(&mut udp_buffer) {
@@ -38,18 +46,15 @@ pub fn send_fake_udp(
             ip_packet.set_destination(dst);
             ip_packet.set_source(src);
             ip_packet.set_header_length(5);
-            ip_packet.set_ttl(12);
+            ip_packet.set_ttl(ttl);
             ip_packet.set_next_level_protocol(IpNextHeaderProtocols::Udp);
             ip_packet.set_payload(&udp_buffer);
             ip_packet.set_total_length(ip_len as u16);
             ip_packet.set_checksum(ipv4::checksum(&ip_packet.to_immutable()));
 
-            println!("[DEBUG UDP] Trying to send {} bytes, TTL=12", ip_packet.packet().len());
-
             #[cfg(target_os = "linux")]
             tx.send_to(ip_packet.to_immutable(), std::net::IpAddr::V4(dst))?;
             
-            println!("[DEBUG UDP] Sent OK!");
         }
     }
 
