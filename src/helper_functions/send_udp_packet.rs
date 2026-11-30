@@ -16,16 +16,16 @@ pub fn send_fake_udp(
     dst_port: u16,
     #[cfg(target_os = "linux")]
     tx:  &mut TransportSender,
-    length_of_package: usize,
+    trash_data: &[u8],
     ttl: u8
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>>{
-    let udp_len: usize;
-    if length_of_package == 0 {
-        udp_len = 8 + payload.len();
+    let is_needed: bool;
+    if trash_data == [0x00, 0x00, 0x00] {
+        is_needed = false;
     } else {
-        udp_len = length_of_package;
+        is_needed = true;
     }
-       
+    let udp_len = 8 + payload.len();
     let mut udp_buffer = vec![0u8; udp_len];
 
     if let Some(mut udp_packet) = MutableUdpPacket::new(&mut udp_buffer) {
@@ -38,9 +38,17 @@ pub fn send_fake_udp(
         udp_packet.set_checksum(udp_checksum);
 
         //======================================================
-        let ip_len = 20 + udp_len;
+        let ip_len: usize;
+        if is_needed {
+            ip_len = 20 + udp_len + trash_data.len();
+        } else {
+            ip_len = 20 + udp_len;
+        }
         let mut ip_buffer = vec![0u8; ip_len];
-
+        if is_needed {
+            ip_buffer[20 + udp_len..].copy_from_slice(trash_data);
+        }
+        
         if let Some(mut ip_packet) = MutableIpv4Packet::new(&mut ip_buffer) {
             ip_packet.set_version(4);
             ip_packet.set_destination(dst);

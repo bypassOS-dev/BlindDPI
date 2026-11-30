@@ -18,6 +18,7 @@ const INITIAL_SALT: [u8; 20] = [
     0x38, 0x76, 0x2c, 0xf7, 0xf5, 0x59, 0x34, 0xb3, 0x4d, 0x17,
     0x9a, 0xe6, 0xa4, 0xc8, 0x0c, 0xad, 0xcc, 0xbb, 0x7f, 0x0a,
 ];
+const RANDOM_BYTES: [u8; 3] = [0x00, 0x00, 0x00];
 
 pub async fn handle_udp (
     udp_packet: UdpPacket<'_>, 
@@ -49,7 +50,7 @@ pub async fn handle_udp (
             dst_ip, 
             udp_packet.get_destination(), 
             tx,
-            0,
+            &RANDOM_BYTES,
             12
         ) {
             println!("[INFO] {err}");
@@ -59,19 +60,16 @@ pub async fn handle_udp (
 
         let random_num = rand::thread_rng().gen_range(50..300);
         let mut random_bytes = vec![0u8; random_num];
-        rand::thread_rng().fill(&mut random_bytes[..]);
-
-        let mut new_discord_payload = payload.to_vec();
-        new_discord_payload.extend_from_slice(&random_bytes);      
+        rand::thread_rng().fill(&mut random_bytes[..]);   
 
         send_udp_packet::send_fake_udp(
-            &new_discord_payload, 
+            &payload, 
             src_ip, 
             udp_packet.get_source(), 
             dst_ip, 
             dst_port, 
             tx, 
-            82,
+            &random_bytes,
             64
         )?;
         
@@ -118,7 +116,7 @@ pub async fn handle_udp (
                 dst_ip, 
                 udp_packet.get_destination(), 
                 tx,
-                0,
+                &RANDOM_BYTES,
                 12
             ) {
                 // Maybe later I will create somethink for logs
